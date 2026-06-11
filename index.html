@@ -122,6 +122,11 @@ ul.steps li { margin: 6px 0; }
 .review-list a { color: var(--accent); }
 .unansweredflag { color: var(--amber); font-weight: 600; }
 @media (max-width: 600px) { .qhead { flex-direction: column; } }
+
+/* Final HTML-only change: question text block on the results cards */
+.fb-question { border-left: 3px solid #d9dee3; padding: 2px 0 2px 12px; margin: 10px 0 12px; }
+.fb-question .prompt { margin: 4px 0; }
+.fb-question pre.code { margin: 8px 0; }
 </style>
 <!-- The ONLY external dependency: Pyodide from the jsDelivr CDN (pinned to the
      version the 116-test regression ran against). If it fails to load, the
@@ -4206,12 +4211,31 @@ window.App = (function () {
     for (const x of BANK.extension) root.appendChild(renderTeacherTask(x));
   }
 
+  // Final HTML-only change: the results cards show the full question as the
+  // student saw it. Display-only - no state, payload or marking change.
+  function questionTextFor(q) {
+    return {
+      prompt: q.prompt || "",
+      codeBlocks: [q.pseudocode, q.code, q.buggyCode].filter(Boolean),
+      after: q.promptAfterCode || "",
+    };
+  }
+  function appendQuestionText(card, q) {
+    const t = questionTextFor(q);
+    const wrap = h("div", { class: "fb-question" });
+    if (t.prompt) wrap.appendChild(h("div", { class: "prompt", text: t.prompt }));
+    for (const c of t.codeBlocks) wrap.appendChild(h("pre", { class: "code", text: c }));
+    if (t.after) wrap.appendChild(h("div", { class: "prompt", text: t.after }));
+    card.appendChild(wrap);
+  }
+
   function renderTeacherTask(x) {
     const card = h("div", { class: "card", id: "fb-" + x.id });
     card.appendChild(h("div", { class: "qhead" },
       h("span", { class: "qid", text: `${x.id} — ${x.skill}` }),
       h("span", {}, h("span", { class: "rag amber",
         text: `pending — marked out of ${x.marks}` }))));
+    appendQuestionText(card, x);                  // the task as the student saw it
     // student answer
     card.appendChild(h("p", {}, h("strong", { text: "Your answer:" })));
     if (x.id === "X1") {
@@ -4264,6 +4288,7 @@ window.App = (function () {
       h("span", { class: "qid", text: `${q.id} — ${q.skill}` }),
       h("span", {}, h("span", { class: "rag " + (rec.reviewRequired ? "amber" : full ? "green" : some ? "amber" : "red"),
         text: marksTxt }))));
+    appendQuestionText(card, q);                  // the question as the student saw it
     // your answer / correct answer
     card.appendChild(h("p", {}, h("strong", { text: "Your answer: " }),
       h("span", { class: "optcode", text: fmtAnswer(q, state.answers[q.id]) })));
